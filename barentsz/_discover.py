@@ -515,13 +515,21 @@ def _to_package_name(directory: Path) -> str:
     Returns: a package name as string.
 
     """
-    parts: List[str] = []
-    current_dir = directory
+    package_parts = []
+    current_dir = directory.resolve()
+    
+    # Walk up the directory tree collecting package names
     while _is_package(current_dir):
-        # See how far up the tree we can go while still in a package.
-        parts.insert(0, current_dir.stem)
-        current_dir = current_dir.parent
-    return '.'.join(parts)
+        package_parts.insert(0, current_dir.name)
+        parent = current_dir.parent
+        
+        # Stop if we've reached the root or if parent is the same as current
+        if parent == current_dir:
+            break
+            
+        current_dir = parent
+    
+    return '.'.join(package_parts)
 
 
 def _find_attribute_docstring(lines: List[str]) -> Optional[str]:
