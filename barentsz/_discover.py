@@ -303,12 +303,9 @@ def _discover_attributes_in_lines(
     return attributes
 
 
-def _discover_elements(
-        source: Union[Path, str, Module, Iterable[Module], type],
-        filter_: Callable[[Any], bool],
-        include_privates: bool = False,
-        in_private_modules: bool = False,
-        raise_on_fail: bool = False) -> List[Any]:
+def _discover_elements(source: Union[Path, str, Module, Iterable[Module],
+    type], filter_: Callable[[Any], bool], include_privates: bool=False,
+    in_private_modules: bool=False, raise_on_fail: bool=False) ->List[Any]:
     """
     Discover elements (such as attributes or functions) in the given source.
     Args:
@@ -322,16 +319,25 @@ def _discover_elements(
     Returns: a list of elements.
 
     """
+    elements = []
+    
     if isinstance(source, type):
-        sources = [source]  # type: Iterable
+        # For type sources, inspect the class members
+        for name, member in inspect.getmembers(source, filter_):
+            if include_privates or not name.startswith('_'):
+                elements.append(member)
     else:
-        sources = _get_modules_from_source(source, in_private_modules,
-                                           raise_on_fail)
-
-    elements = [elem for src in sources
-                for _, elem in inspect.getmembers(src, filter_)
-                if (in_private_modules or not src.__name__.startswith('_'))
-                and (include_privates or not elem.__name__.startswith('_'))]
+        # For other sources, get modules and inspect their members
+        try:
+            modules = _get_modules_from_source(source, in_private_modules, raise_on_fail)
+            for module in modules:
+                for name, member in inspect.getmembers(module, filter_):
+                    if include_privates or not name.startswith('_'):
+                        elements.append(member)
+        except Exception as err:
+            if raise_on_fail:
+                raise ImportError(err) from err
+    
     return elements
 
 
